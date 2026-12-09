@@ -30,7 +30,11 @@ class Batch:
         if not self.cells:
             raise ValueError('empty batch')
         journal.confirm(self.files, self.path, target, self.blob, sequence)
-        return journal.Journal(sequence, self.cells)
+        self.blob.close()
+        source = journal.JournalSource(self.files, target)
+        cells = {key: cell.with_source(source) for key, cell in self.cells.items()}
+        return journal.Journal(sequence, cells)
 
     def cancel(self):
+        self.blob.close()
         self.files.remove(self.path)

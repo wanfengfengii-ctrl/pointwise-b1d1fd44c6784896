@@ -39,7 +39,10 @@ class Store:
     def snapshot(self, low=0, high=KEY_LIMIT):
         check_range(low, high)
         with self.lock:
-            return Snapshot(range_cells(self.state.pages, self.ingest.versions, low, high))
+            # 冻结开点时的覆盖版本：后续确认/整理不改变本读点所见。
+            versions = dict(self.ingest.versions)
+            entries = range_cells(self.state.pages, versions, low, high)
+            return Snapshot(entries, versions, self.state.library)
 
     def compact(self):
         checkpoint.run(self)
@@ -49,6 +52,7 @@ class Store:
             self.ingest.close()
             self.state.journals.clear()
             self.state.pages.clear()
+            self.state.library.clear()
 
     def __enter__(self):
         return self

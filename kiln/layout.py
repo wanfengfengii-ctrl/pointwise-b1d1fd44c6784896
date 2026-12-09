@@ -11,6 +11,9 @@ class Layout:
     def page(self, number):
         return self.root / f'page-{number:08d}.bin'
 
+    def staging(self, number, tag):
+        return self.root / f'staging-page-{number:08d}-{tag}.bin'
+
     def wal(self, sequence):
         return self.root / f'wal-{sequence:020d}.bin'
 
@@ -24,7 +27,13 @@ class Layout:
         return self._numbered(_WAL)
 
     def unfinished(self):
-        return tuple(self.root.glob('incoming-*.bin'))
+        # 未确认收件与整理中途残留的暂存页都不能在重开后生效。
+        names = ('incoming-', 'staging-page-')
+        return tuple(
+            path
+            for path in self.root.iterdir()
+            if path.is_file() and path.name.startswith(names)
+        )
 
     def _numbered(self, pattern):
         result = []

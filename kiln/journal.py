@@ -11,6 +11,18 @@ class Journal:
     cells: dict
 
 
+@dataclass(frozen=True)
+class JournalSource:
+    """WAL 格子的惰性只读来源：按路径按需打开，不长期占用句柄。"""
+
+    files: object
+    path: object
+
+    def read_at(self, offset, size):
+        with self.files.open(self.path) as blob:
+            return blob.read_at(offset, size)
+
+
 def start(files, name):
     blob = files.open(name, 'x+b')
     blob.write_at(0, HEADER.pack(WAL_MAGIC, 0))
@@ -40,7 +52,10 @@ def read(files, path, sequence):
         actual, cells = load(blob, WAL_MAGIC)
         if actual != sequence or not cells:
             raise ValueError('invalid confirmed journal')
-        return Journal(sequence, cells)
-    except BaseException:
+        journal_source = JournalSource(files, path)
+        return Journal(
+            sequence,
+            {key: cell.with_source(journal_source) for key, cell in cells.items()},
+        )
+    finally:
         blob.close()
-        raise

@@ -1,5 +1,4 @@
 from .batch import Batch, check_name
-from .keys import page_number
 from .overlay import Version
 
 
@@ -29,12 +28,10 @@ class Ingest:
         sequence = self.state.sequence + 1
         entry = batch.confirm(sequence, self.layout.wal(sequence))
         self.state.confirmed(entry)
-        touched = {page_number(key) for key in entry.cells}
-        working = {}
-        for pending in self.incoming.values():
-            working.update((key, cell) for key, cell in pending.cells.items() if page_number(key) in touched)
-        working.update(entry.cells)
-        self.versions.update((key, Version(sequence, cell)) for key, cell in working.items())
+        # 只发布本批已确认的格子；其他仍待确认的收件绝不能提前可见。
+        self.versions.update(
+            (key, Version(sequence, cell)) for key, cell in entry.cells.items()
+        )
         del self.incoming[name]
         return sequence
 
